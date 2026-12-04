@@ -7,61 +7,9 @@ import {
   ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
+import { parseEventReport } from '../lib/eventReport';
 import Meta from '../components/Meta';
 import '../styles/Events.css';
-
-const getReportBlocks = (report = '') => {
-  const blocks = [];
-  let bullets = [];
-  let facts = [];
-
-  const flushBullets = () => {
-    if (bullets.length) {
-      blocks.push({ type: 'list', items: bullets });
-      bullets = [];
-    }
-  };
-
-  const flushFacts = () => {
-    if (facts.length) {
-      blocks.push({ type: 'facts', items: facts });
-      facts = [];
-    }
-  };
-
-  report.split(/\r?\n/).forEach((rawLine) => {
-    const line = rawLine.trim();
-    if (!line) {
-      flushBullets();
-      return;
-    }
-
-    const bullet = line.match(/^[-*•]\s+(.+)$/);
-    if (bullet) {
-      flushFacts();
-      bullets.push(bullet[1]);
-      return;
-    }
-
-    flushBullets();
-    const fact = line.match(/^([^:]{2,40}):\s+(.+)$/);
-    if (fact) {
-      facts.push({ label: fact[1], value: fact[2] });
-      return;
-    }
-
-    flushFacts();
-    if (/^[^:]{1,80}:$/.test(line)) {
-      blocks.push({ type: 'heading', text: line.slice(0, -1) });
-    } else {
-      blocks.push({ type: 'paragraph', text: line });
-    }
-  });
-
-  flushBullets();
-  flushFacts();
-  return blocks;
-};
 
 const EventDetailPage = () => {
   const { id } = useParams();
@@ -111,7 +59,7 @@ const EventDetailPage = () => {
     ? event.gallery.filter((image) => typeof image === 'string' && image.trim())
     : [];
   const hasRegistrationLink = Boolean(event.external_link?.trim());
-  const reportBlocks = getReportBlocks(event.full_description || '');
+  const reportBlocks = parseEventReport(event.full_description || '');
 
   const nextSlide = () => setActiveImageIndex((prev) => (prev + 1) % gallery.length);
   const prevSlide = () => setActiveImageIndex((prev) => (prev - 1 + gallery.length) % gallery.length);

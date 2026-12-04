@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../lib/supabaseClient';
 import { ensureSettingsDefaults, getSettingValue } from '../lib/supabaseSettings';
 import { cloneSiteCards, mergeSiteCardsWithDefaults, SITE_CARDS_KEY } from '../lib/siteCards';
+import { parseEventReport, serializeEventReport } from '../lib/eventReport';
 import { uploadImage } from '../lib/imageUpload';
 import ImageCropper from '../components/ImageCropper';
 import { 
@@ -15,6 +16,24 @@ import '../styles/Admin.css';
 const normalizePositionName = (position) => (
   position === 'Projects' ? 'Event Planning' : position
 );
+
+const createEventDraft = () => ({
+  title: '',
+  date: '',
+  location: '',
+  description: '',
+  full_description: '',
+  documentation: [{ type: 'paragraph', text: '' }],
+  category: 'PAST_EVENT',
+  external_link: '',
+  imageFile: null,
+  galleryFiles: [],
+});
+
+const getEventDocumentation = (report) => {
+  const blocks = parseEventReport(report || '');
+  return blocks.length ? blocks : [{ type: 'paragraph', text: '' }];
+};
 
 const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState('applications');
@@ -51,9 +70,7 @@ const AdminDashboard = () => {
   const [isAddingEvent, setIsAddingEvent] = useState(false);
   const [isEditingEvent, setIsEditingEvent] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
-  const [newEvent, setNewEvent] = useState({
-    title: '', date: '', location: '', description: '', full_description: '', category: 'PAST_EVENT', external_link: '', imageFile: null, galleryFiles: []
-  });
+  const [newEvent, setNewEvent] = useState(createEventDraft);
 
   const [isFormOpen, setIsFormOpen] = useState(true); 
 
@@ -585,6 +602,63 @@ const AdminDashboard = () => {
     }
   };
 
+  const updateEventDocumentation = (updater) => {
+    const updateDraft = isEditingEvent ? setEditingEvent : setNewEvent;
+    updateDraft((current) => {
+      const documentation = updater(current.documentation || []);
+      return {
+        ...current,
+        documentation,
+        full_description: serializeEventReport(documentation),
+      };
+    });
+  };
+
+  const updateDocumentationBlock = (blockIndex, updater) => {
+    updateEventDocumentation((blocks) => blocks.map((block, index) => (
+      index === blockIndex ? updater(block) : block
+    )));
+  };
+
+  const addEventDocumentationBlock = (type) => {
+    updateEventDocumentation((blocks) => {
+      const baseBlocks = blocks.length === 1
+        && blocks[0].type === 'paragraph'
+        && !blocks[0].text.trim()
+        ? []
+        : blocks;
+
+      if (type === 'facts' && blocks[blocks.length - 1]?.type === 'facts') {
+        return blocks.map((block, index) => (
+          index === blocks.length - 1
+            ? { ...block, items: [...block.items, { label: '', value: '' }] }
+            : block
+        ));
+      }
+
+      if (type === 'facts') {
+        return [...baseBlocks, { type: 'facts', items: [{ label: '', value: '' }] }];
+      }
+      if (type === 'section') {
+        return [
+          ...baseBlocks,
+          { type: 'heading', text: 'New section' },
+          { type: 'paragraph', text: '' },
+        ];
+      }
+      if (type === 'list') {
+        return [...baseBlocks, { type: 'list', items: [''] }];
+      }
+      return [...baseBlocks, { type: 'paragraph', text: '' }];
+    });
+  };
+
+  const removeEventDocumentationBlock = (blockIndex) => {
+    updateEventDocumentation((blocks) => (
+      blocks.length > 1 ? blocks.filter((_, index) => index !== blockIndex) : blocks
+    ));
+  };
+
   const deleteEvent = async (id) => { if(confirm("Erase event?")) { await supabase.from('events').delete().eq('id', id); fetchEvents(); } };
 
   const addEvent = async (e) => {
@@ -608,11 +682,11 @@ const AdminDashboard = () => {
 
       await supabase.from('events').insert([{
         title: newEvent.title, date: newEvent.date, location: newEvent.location, description: newEvent.description,
-        full_description: newEvent.full_description, category: newEvent.category, external_link: newEvent.external_link,
+        full_description: serializeEventReport(newEvent.documentation), category: newEvent.category, external_link: newEvent.external_link,
         image_url: imageUrl, gallery: galleryUrls
       }]);
       setUploadProgress(100);
-      setTimeout(() => { setIsAddingEvent(false); setNewEvent({ title: '', date: '', location: '', description: '', full_description: '', category: 'PAST_EVENT', external_link: '', imageFile: null, galleryFiles: [] }); fetchEvents(); setLoading(false); setUploadProgress(0); }, 500);
+      setTimeout(() => { setIsAddingEvent(false); setNewEvent(createEventDraft()); fetchEvents(); setLoading(false); setUploadProgress(0); }, 500);
     } catch (err) { setLoading(false); alert(err.message); }
   };
 
@@ -638,7 +712,7 @@ const AdminDashboard = () => {
 
       await supabase.from('events').update({
         title: editingEvent.title, date: editingEvent.date, location: editingEvent.location, description: editingEvent.description,
-        full_description: editingEvent.full_description, category: editingEvent.category, external_link: editingEvent.external_link,
+        full_description: serializeEventReport(editingEvent.documentation), category: editingEvent.category, external_link: editingEvent.external_link,
         image_url: img, gallery: gal
       }).eq('id', editingEvent.id);
       
@@ -646,6 +720,8 @@ const AdminDashboard = () => {
       setTimeout(() => { setIsEditingEvent(false); fetchEvents(); setLoading(false); }, 500);
     } catch (err) { setLoading(false); alert(err.message); }
   };
+
+  const eventDocumentation = (isEditingEvent ? editingEvent : newEvent)?.documentation || [];
 
   return (
     <div className="admin-page">
@@ -853,7 +929,7 @@ const AdminDashboard = () => {
                 <div key={ev.id} className="admin-card group flex gap-6 items-start">
                    <img src={ev.image_url} className="w-40 h-40 rounded-2xl object-cover border border-white/10" />
                    <div className="flex-grow">
-                      <div className="flex justify-between items-start"><h4 className="text-xl font-bold text-white uppercase tracking-tighter">{ev.title}</h4><div className="flex gap-2"><button onClick={() => { setEditingEvent({...ev, galleryFiles: []}); setIsEditingEvent(true); }} className="p-2 bg-white/5 hover:bg-primary rounded text-white"><Edit size={12}/></button><button onClick={() => deleteEvent(ev.id)} className="p-2 bg-white/5 hover:bg-red-500 rounded text-white"><Trash2 size={12}/></button></div></div>
+                      <div className="flex justify-between items-start"><h4 className="text-xl font-bold text-white uppercase tracking-tighter">{ev.title}</h4><div className="flex gap-2"><button onClick={() => { setEditingEvent({...ev, documentation: getEventDocumentation(ev.full_description), galleryFiles: []}); setIsEditingEvent(true); }} className="p-2 bg-white/5 hover:bg-primary rounded text-white"><Edit size={12}/></button><button onClick={() => deleteEvent(ev.id)} className="p-2 bg-white/5 hover:bg-red-500 rounded text-white"><Trash2 size={12}/></button></div></div>
                       <p className="text-[10px] text-primary font-bold uppercase tracking-[0.3em] my-4">{ev.date} // {ev.location}</p>
                       <p className="text-sm text-white/30 line-clamp-2 leading-relaxed">{ev.description}</p>
                    </div>
@@ -1077,7 +1153,182 @@ const AdminDashboard = () => {
                             </div>
                           )}
                           <div className="md:col-span-2"><label className="field-label">Brief Info</label><textarea required value={isEditingEvent ? editingEvent.description : newEvent.description} onChange={e => isEditingEvent ? setEditingEvent({...editingEvent, description: e.target.value}) : setNewEvent({...newEvent, description: e.target.value})} className="login-field h-24 pt-4" /></div>
-                          <div className="md:col-span-2"><label className="field-label">Technical Report</label><textarea required value={isEditingEvent ? editingEvent.full_description : newEvent.full_description} onChange={e => isEditingEvent ? setEditingEvent({...editingEvent, full_description: e.target.value}) : setNewEvent({...newEvent, full_description: e.target.value})} className="login-field h-40 pt-4" /></div>
+                          <div className="md:col-span-2 rounded-2xl border border-white/10 bg-white/[0.02] p-5 sm:p-6">
+                            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                              <div>
+                                <label className="field-label">Event Documentation</label>
+                                <p className="max-w-2xl text-xs leading-relaxed text-white/45">
+                                  Edit the details shown on the event page. Add facts, section headings, paragraphs, or bullet lists; existing report content is loaded here for editing.
+                                </p>
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                {[
+                                  ['facts', 'Add fact'],
+                                  ['section', 'Add section'],
+                                  ['paragraph', 'Add paragraph'],
+                                  ['list', 'Add bullet list'],
+                                ].map(([type, label]) => (
+                                  <button
+                                    key={type}
+                                    type="button"
+                                    onClick={() => addEventDocumentationBlock(type)}
+                                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-primary/20 bg-primary/[0.06] px-3 py-2 text-[9px] font-black uppercase tracking-wider text-primary transition hover:bg-primary/15"
+                                  >
+                                    <Plus size={12} /> {label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="space-y-4">
+                              {eventDocumentation.map((block, blockIndex) => (
+                                <div key={`documentation-${blockIndex}`} className="rounded-xl border border-white/10 bg-black/20 p-4 sm:p-5">
+                                  <div className="mb-4 flex items-center justify-between gap-4">
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-primary/80">
+                                      {block.type === 'facts' ? 'Event facts' : block.type === 'heading' ? 'Section heading' : block.type === 'list' ? 'Bullet list' : 'Paragraph'}
+                                    </p>
+                                    <button
+                                      type="button"
+                                      disabled={eventDocumentation.length === 1}
+                                      onClick={() => removeEventDocumentationBlock(blockIndex)}
+                                      aria-label={`Remove documentation block ${blockIndex + 1}`}
+                                      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-white/40 transition hover:bg-red-500/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-30"
+                                    >
+                                      <Trash2 size={14} />
+                                    </button>
+                                  </div>
+
+                                  {block.type === 'facts' && (
+                                    <div className="space-y-3">
+                                      {block.items.map((item, itemIndex) => (
+                                        <div key={`fact-${itemIndex}`} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_auto]">
+                                          <div>
+                                            <label className="field-label">Label</label>
+                                            <input
+                                              type="text"
+                                              required
+                                              value={item.label}
+                                              onChange={(event) => updateDocumentationBlock(blockIndex, (current) => ({
+                                                ...current,
+                                                items: current.items.map((fact, index) => index === itemIndex ? { ...fact, label: event.target.value } : fact),
+                                              }))}
+                                              placeholder="e.g. Attendees"
+                                              className="login-field"
+                                            />
+                                          </div>
+                                          <div>
+                                            <label className="field-label">Information</label>
+                                            <input
+                                              type="text"
+                                              required
+                                              value={item.value}
+                                              onChange={(event) => updateDocumentationBlock(blockIndex, (current) => ({
+                                                ...current,
+                                                items: current.items.map((fact, index) => index === itemIndex ? { ...fact, value: event.target.value } : fact),
+                                              }))}
+                                              placeholder="Enter event information"
+                                              className="login-field"
+                                            />
+                                          </div>
+                                          <button
+                                            type="button"
+                                            disabled={block.items.length === 1}
+                                            onClick={() => updateDocumentationBlock(blockIndex, (current) => ({
+                                              ...current,
+                                              items: current.items.filter((_, index) => index !== itemIndex),
+                                            }))}
+                                            aria-label={`Remove fact ${itemIndex + 1}`}
+                                            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-white/40 transition hover:bg-red-500/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-30"
+                                          >
+                                            <Trash2 size={14} />
+                                          </button>
+                                        </div>
+                                      ))}
+                                      <button
+                                        type="button"
+                                        onClick={() => updateDocumentationBlock(blockIndex, (current) => ({
+                                          ...current,
+                                          items: [...current.items, { label: '', value: '' }],
+                                        }))}
+                                        className="text-[9px] font-black uppercase tracking-widest text-primary hover:text-white"
+                                      >
+                                        + Add another fact
+                                      </button>
+                                    </div>
+                                  )}
+
+                                  {block.type === 'heading' && (
+                                    <div>
+                                      <label className="field-label">Section title</label>
+                                      <input
+                                        type="text"
+                                        required
+                                        value={block.text}
+                                        onChange={(event) => updateDocumentationBlock(blockIndex, (current) => ({ ...current, text: event.target.value }))}
+                                        placeholder="e.g. Planned Activities"
+                                        className="login-field"
+                                      />
+                                    </div>
+                                  )}
+
+                                  {block.type === 'paragraph' && (
+                                    <div>
+                                      <label className="field-label">Text</label>
+                                      <textarea
+                                        required
+                                        value={block.text}
+                                        onChange={(event) => updateDocumentationBlock(blockIndex, (current) => ({ ...current, text: event.target.value }))}
+                                        placeholder="Write event information"
+                                        className="login-field min-h-28 pt-4"
+                                      />
+                                    </div>
+                                  )}
+
+                                  {block.type === 'list' && (
+                                    <div className="space-y-3">
+                                      {block.items.map((item, itemIndex) => (
+                                        <div key={`list-item-${itemIndex}`} className="flex items-center gap-3">
+                                          <input
+                                            type="text"
+                                            required
+                                            value={item}
+                                            onChange={(event) => updateDocumentationBlock(blockIndex, (current) => ({
+                                              ...current,
+                                              items: current.items.map((entry, index) => index === itemIndex ? event.target.value : entry),
+                                            }))}
+                                            placeholder="List item"
+                                            className="login-field"
+                                          />
+                                          <button
+                                            type="button"
+                                            disabled={block.items.length === 1}
+                                            onClick={() => updateDocumentationBlock(blockIndex, (current) => ({
+                                              ...current,
+                                              items: current.items.filter((_, index) => index !== itemIndex),
+                                            }))}
+                                            aria-label={`Remove list item ${itemIndex + 1}`}
+                                            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg text-white/40 transition hover:bg-red-500/10 hover:text-red-400 disabled:cursor-not-allowed disabled:opacity-30"
+                                          >
+                                            <Trash2 size={14} />
+                                          </button>
+                                        </div>
+                                      ))}
+                                      <button
+                                        type="button"
+                                        onClick={() => updateDocumentationBlock(blockIndex, (current) => ({
+                                          ...current,
+                                          items: [...current.items, ''],
+                                        }))}
+                                        className="text-[9px] font-black uppercase tracking-widest text-primary hover:text-white"
+                                      >
+                                        + Add list item
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
                        </div>
                        <button type="submit" disabled={loading} className="admin-action-btn w-full justify-center py-5 text-sm">{loading ? 'Transmitting...' : 'Authorize Operation'}</button>
                     </form>
