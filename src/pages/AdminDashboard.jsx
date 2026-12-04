@@ -625,7 +625,9 @@ const AdminDashboard = () => {
         img = await uploadImage(editingEvent.imageFile, 'event-images', 'update');
       }
       
-      let gal = editingEvent.gallery || [];
+      let gal = editingEvent.category === 'PAST_EVENT'
+        ? [...(editingEvent.gallery || [])]
+        : [];
       if (editingEvent.category === 'PAST_EVENT' && editingEvent.galleryFiles.length > 0) {
         const total = editingEvent.galleryFiles.length;
         for (let i = 0; i < total; i++) {
@@ -1020,11 +1022,60 @@ const AdminDashboard = () => {
                        </div>
                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                           <div className="md:col-span-2"><label className="field-label">Title</label><input type="text" required value={isEditingEvent ? editingEvent.title : newEvent.title} onChange={e => isEditingEvent ? setEditingEvent({...editingEvent, title: e.target.value}) : setNewEvent({...newEvent, title: e.target.value})} className="login-field"/></div>
-                          <div className="md:col-span-2"><label className="field-label">Link / Registration URL</label><div className="relative"><LinkIcon size={16} className="absolute left-6 top-1/2 -translate-y-1/2 text-primary/40" /><input type="url" value={isEditingEvent ? (editingEvent.external_link || '') : newEvent.external_link} onChange={e => isEditingEvent ? setEditingEvent({...editingEvent, external_link: e.target.value}) : setNewEvent({...newEvent, external_link: e.target.value})} className="login-field !pl-14" /></div></div>
-                          <div><label className="field-label">Date</label><input type="text" required value={isEditingEvent ? editingEvent.date : newEvent.date} onChange={e => isEditingEvent ? setEditingEvent({...editingEvent, date: e.target.value}) : setNewEvent({...newEvent, date: e.target.value})} className="login-field"/></div>
+                          {(isEditingEvent ? editingEvent.category : newEvent.category) === 'UPCOMING_ANNOUNCEMENT' && (
+                            <div className="md:col-span-2">
+                              <label className="field-label">Registration Link (Optional)</label>
+                              <div className="relative">
+                                <LinkIcon size={16} className="absolute left-6 top-1/2 -translate-y-1/2 text-primary/40" />
+                                <input
+                                  type="url"
+                                  placeholder="Leave blank until the registration link is ready"
+                                  value={isEditingEvent ? (editingEvent.external_link || '') : newEvent.external_link}
+                                  onChange={e => isEditingEvent
+                                    ? setEditingEvent({ ...editingEvent, external_link: e.target.value })
+                                    : setNewEvent({ ...newEvent, external_link: e.target.value })}
+                                  className="login-field !pl-14"
+                                />
+                              </div>
+                              <p className="mt-2 text-xs text-white/40">
+                                Leave this empty if there is no link yet. Add a valid URL when registration opens.
+                              </p>
+                            </div>
+                          )}
+                          <div><label className="field-label">Date (used for ordering)</label><input type={isEditingEvent ? 'text' : 'date'} placeholder={isEditingEvent ? 'YYYY-MM-DD' : undefined} required value={isEditingEvent ? editingEvent.date : newEvent.date} onChange={e => isEditingEvent ? setEditingEvent({...editingEvent, date: e.target.value}) : setNewEvent({...newEvent, date: e.target.value})} className="login-field"/></div>
                           <div><label className="field-label">Location</label><input type="text" required value={isEditingEvent ? editingEvent.location : newEvent.location} onChange={e => isEditingEvent ? setEditingEvent({...editingEvent, location: e.target.value}) : setNewEvent({...newEvent, location: e.target.value})} className="login-field"/></div>
                           <div className="md:col-span-2"><label className="field-label">Cover Image</label><div className="relative h-24 bg-white/[0.02] border border-white/5 border-dashed rounded-xl flex items-center justify-center overflow-hidden"><input type="file" accept="image/*" onChange={e => openImageCropper(e.target.files[0], file => isEditingEvent ? setEditingEvent({...editingEvent, imageFile: file}) : setNewEvent({...newEvent, imageFile: file}), 16 / 9)} className="absolute inset-0 opacity-0 cursor-pointer z-20" /><div className="text-center"><Image size={24} className="mx-auto mb-1 text-primary/40"/><p className="text-[10px] font-black text-white/20 uppercase">{(isEditingEvent ? editingEvent.imageFile?.name : newEvent.imageFile?.name) || 'Choose Cover Image'}</p></div></div></div>
-                          <div className="md:col-span-2"><label className="field-label">Gallery Images {((isEditingEvent ? editingEvent.category : newEvent.category) === 'PAST_EVENT') ? '(Past Event Only)' : '(Optional)'}</label><div className="relative h-24 bg-white/[0.02] border border-white/5 border-dashed rounded-xl flex items-center justify-center overflow-hidden"><input type="file" accept="image/*" multiple onChange={e => { const files = Array.from(e.target.files || []); const update = isEditingEvent ? setEditingEvent : setNewEvent; update(current => ({...current, galleryFiles: []})); queueImageCrops(files, file => update(current => ({...current, galleryFiles: [...(current.galleryFiles || []), file]})), 4 / 3); }} className="absolute inset-0 opacity-0 cursor-pointer z-20" /><div className="text-center"><Paperclip size={24} className="mx-auto mb-1 text-primary/40"/><p className="text-[10px] font-black text-white/20 uppercase">{(isEditingEvent ? editingEvent.galleryFiles?.length : newEvent.galleryFiles?.length) ? `${(isEditingEvent ? editingEvent.galleryFiles.length : newEvent.galleryFiles.length)} File(s) Selected` : 'Choose Gallery Images'}</p></div></div></div>
+                          {(isEditingEvent ? editingEvent.category : newEvent.category) === 'PAST_EVENT' && (
+                            <div className="md:col-span-2">
+                              <label className="field-label">Gallery Images (Optional)</label>
+                              <div className="relative h-24 bg-white/[0.02] border border-white/5 border-dashed rounded-xl flex items-center justify-center overflow-hidden">
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  multiple
+                                  onChange={e => {
+                                    const files = Array.from(e.target.files || []);
+                                    const update = isEditingEvent ? setEditingEvent : setNewEvent;
+                                    update(current => ({ ...current, galleryFiles: [] }));
+                                    queueImageCrops(
+                                      files,
+                                      file => update(current => ({ ...current, galleryFiles: [...(current.galleryFiles || []), file] })),
+                                      4 / 3,
+                                    );
+                                  }}
+                                  className="absolute inset-0 opacity-0 cursor-pointer z-20"
+                                />
+                                <div className="text-center">
+                                  <Paperclip size={24} className="mx-auto mb-1 text-primary/40" />
+                                  <p className="text-[10px] font-black text-white/20 uppercase">
+                                    {(isEditingEvent ? editingEvent.galleryFiles?.length : newEvent.galleryFiles?.length)
+                                      ? `${(isEditingEvent ? editingEvent.galleryFiles.length : newEvent.galleryFiles.length)} File(s) Selected`
+                                      : 'Choose Gallery Images'}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          )}
                           <div className="md:col-span-2"><label className="field-label">Brief Info</label><textarea required value={isEditingEvent ? editingEvent.description : newEvent.description} onChange={e => isEditingEvent ? setEditingEvent({...editingEvent, description: e.target.value}) : setNewEvent({...newEvent, description: e.target.value})} className="login-field h-24 pt-4" /></div>
                           <div className="md:col-span-2"><label className="field-label">Technical Report</label><textarea required value={isEditingEvent ? editingEvent.full_description : newEvent.full_description} onChange={e => isEditingEvent ? setEditingEvent({...editingEvent, full_description: e.target.value}) : setNewEvent({...newEvent, full_description: e.target.value})} className="login-field h-40 pt-4" /></div>
                        </div>

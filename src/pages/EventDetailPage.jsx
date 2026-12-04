@@ -54,10 +54,10 @@ const EventDetailPage = () => {
     </div>
   );
 
-  // Gallery Logic
-  const gallery = event.gallery && event.gallery.length > 0 
-    ? event.gallery 
-    : [event.image_url, event.image_url]; // Fallback to cover if no gallery
+  const gallery = Array.isArray(event.gallery)
+    ? event.gallery.filter((image) => typeof image === 'string' && image.trim())
+    : [];
+  const hasRegistrationLink = Boolean(event.external_link?.trim());
 
   const nextSlide = () => setActiveImageIndex((prev) => (prev + 1) % gallery.length);
   const prevSlide = () => setActiveImageIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
@@ -120,6 +120,16 @@ const EventDetailPage = () => {
 
       {/* 03. MISSION INTEL REPORT */}
       <div className="detail-content-wrap">
+         {event.category === 'UPCOMING_ANNOUNCEMENT' && !hasRegistrationLink && (
+            <div className="mb-10 rounded-2xl border border-primary/20 bg-primary/[0.05] p-6">
+               <p className="text-xs font-black uppercase tracking-widest text-primary">
+                  Registration Link Pending
+               </p>
+               <p className="mt-2 text-sm text-white/50">
+                  Registration link to be added once finalized.
+               </p>
+            </div>
+         )}
          <motion.div 
            initial={{ opacity: 0 }} 
            whileInView={{ opacity: 1 }}
@@ -164,7 +174,7 @@ const EventDetailPage = () => {
          </div>
       </div>
 
-      {/* 04. TACTICAL MISSION DECK (IMAGE SLIDER) */}
+      {gallery.length > 0 && (
       <section className="max-w-7xl mx-auto mb-40 px-6">
          <div className="flex items-center justify-between mb-16">
             <h3 className="text-2xl font-black uppercase tracking-tighter">Mission <span className="text-primary italic">Visuals</span></h3>
@@ -208,6 +218,7 @@ const EventDetailPage = () => {
             </div>
          </div>
       </section>
+      )}
 
       {/* 05. CALL TO ACTION */}
       <section className="max-w-5xl mx-auto text-center py-40">

@@ -3,8 +3,64 @@ import { motion } from 'framer-motion';
 import { Calendar, MapPin, ArrowUpRight, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
+import { sortEventsByDate } from '../lib/eventDates';
 import Meta from '../components/Meta';
 import '../styles/Events.css';
+
+const EventCard = ({ event, index, isUpcoming = false }) => {
+  const hasExternalLink = Boolean(event.external_link?.trim())
+  const card = (
+    <div className="event-card group">
+      <div className="event-img-wrap">
+        <img src={event.image_url} alt={event.title} className="event-thumbnail" />
+        <div className="event-meta-overlay">
+          <div className="meta-tab">
+            {isUpcoming ? 'UPCOMING_OPERATION' : `LOG_#${String(event.id).slice(-4).toUpperCase()}`}
+          </div>
+        </div>
+      </div>
+
+      <div className="event-info">
+        <div className="flex items-center gap-3 mb-6 text-primary">
+          <Calendar size={12} />
+          <span className="text-[10px] font-bold uppercase tracking-widest">{event.date}</span>
+        </div>
+
+        <h3 className="event-card-title">{event.title}</h3>
+        <p className="event-card-excerpt">{event.description}</p>
+        {isUpcoming && !hasExternalLink && (
+          <p className="mb-6 text-[9px] font-black uppercase tracking-widest text-primary/70">
+            Pending — Registration link to be added once finalized
+          </p>
+        )}
+
+        <div className="event-card-btn">
+          <div className="flex items-center gap-2">
+            <MapPin size={10} />
+            <span>{event.location}</span>
+          </div>
+          <ArrowUpRight size={16} />
+        </div>
+      </div>
+    </div>
+  )
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.1 }}
+    >
+      {isUpcoming && hasExternalLink ? (
+        <a href={event.external_link} target="_blank" rel="noopener noreferrer" className="block h-full">
+          {card}
+        </a>
+      ) : (
+        <Link to={`/events/${event.id}`} className="block h-full">{card}</Link>
+      )}
+    </motion.div>
+  )
+}
 
 const EventsPage = () => {
   const [events, setEvents] = useState([]);
@@ -22,8 +78,15 @@ const EventsPage = () => {
       window.scrollTo(0, 0);
   }, []);
 
-  const featured = events.find(e => e.category === 'UPCOMING_ANNOUNCEMENT');
-  const pastEvents = events.filter(e => e.category === 'PAST_EVENT');
+  const upcomingEvents = sortEventsByDate(
+    events.filter((event) => event.category === 'UPCOMING_ANNOUNCEMENT'),
+  );
+  const featured = upcomingEvents[0];
+  const otherUpcomingEvents = upcomingEvents.slice(1);
+  const pastEvents = sortEventsByDate(
+    events.filter((event) => event.category === 'PAST_EVENT'),
+    'descending',
+  );
 
   if (loading) return (
     <div className="min-h-screen bg-black flex flex-col items-center justify-center gap-4 text-primary font-black uppercase tracking-[1em]">
@@ -52,7 +115,7 @@ const EventsPage = () => {
 
       {featured && (
          <section className="upcoming-hero group mb-40">
-            {featured.external_link ? (
+            {featured.external_link?.trim() ? (
               <a href={featured.external_link} target="_blank" rel="noopener noreferrer" className="block">
                 <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} className="upcoming-card">
                   <div className="upcoming-visual-stage">
@@ -89,7 +152,7 @@ const EventsPage = () => {
                      <div className="flex items-center gap-6 group/cta">
                         <div className="h-[1px] w-12 bg-primary/40 group-hover:w-24 transition-all duration-500" />
                         <span className="text-[11px] font-black uppercase tracking-[0.5em] text-white group-hover:text-primary transition-colors">
-                           {featured.external_link ? 'JOIN OPERATION (LINK)' : 'Open Mission Intel'}
+                           {featured.external_link?.trim() ? 'JOIN OPERATION (LINK)' : 'Open Mission Intel'}
                         </span>
                         <div className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center group-hover:border-primary transition-all">
                            <ChevronRight size={16} className="text-primary" />
@@ -135,7 +198,7 @@ const EventsPage = () => {
                      <div className="flex items-center gap-6 group/cta">
                         <div className="h-[1px] w-12 bg-primary/40 group-hover:w-24 transition-all duration-500" />
                         <span className="text-[11px] font-black uppercase tracking-[0.5em] text-white group-hover:text-primary transition-colors">
-                           {featured.external_link ? 'JOIN OPERATION (LINK)' : 'Open Mission Intel'}
+                           {featured.external_link?.trim() ? 'JOIN OPERATION (LINK)' : 'Open Mission Intel'}
                         </span>
                         <div className="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center group-hover:border-primary transition-all">
                            <ChevronRight size={16} className="text-primary" />
@@ -145,6 +208,27 @@ const EventsPage = () => {
                </motion.div>
               </Link>
             )}
+            {!featured.external_link?.trim() && (
+              <p className="mt-4 text-center text-xs font-bold uppercase tracking-widest text-primary/70">
+                Pending — Registration link to be added once finalized
+              </p>
+            )}
+         </section>
+      )}
+
+      {otherUpcomingEvents.length > 0 && (
+         <section className="mb-40">
+            <div className="max-w-7xl mx-auto mb-16 flex items-center gap-6">
+               <h2 className="text-2xl font-black uppercase tracking-tighter">
+                  More <span className="text-primary italic">Upcoming</span>
+               </h2>
+               <div className="flex-grow h-[1px] bg-white/5" />
+            </div>
+            <div className="events-grid">
+               {otherUpcomingEvents.map((event, index) => (
+                  <EventCard key={event.id} event={event} index={index} isUpcoming />
+               ))}
+            </div>
          </section>
       )}
 
@@ -157,39 +241,7 @@ const EventsPage = () => {
          {pastEvents.length === 0 ? (
             <div className="col-span-full py-40 text-center opacity-10 uppercase font-black text-[10px] tracking-[1em]">Scanning Core Memories...</div>
          ) : pastEvents.map((event, index) => (
-            <motion.div 
-               key={event.id}
-               initial={{ opacity: 0, y: 20 }}
-               whileInView={{ opacity: 1, y: 0 }}
-               transition={{ delay: index * 0.1 }}
-            >
-               <Link to={`/events/${event.id}`} className="event-card group">
-                  <div className="event-img-wrap">
-                     <img src={event.image_url} alt={event.title} className="event-thumbnail" />
-                     <div className="event-meta-overlay">
-                        <div className="meta-tab">LOG_#{String(event.id).slice(-4).toUpperCase()}</div>
-                     </div>
-                  </div>
-
-                  <div className="event-info">
-                     <div className="flex items-center gap-3 mb-6 text-primary">
-                        <Calendar size={12} />
-                        <span className="text-[10px] font-bold uppercase tracking-widest">{event.date}</span>
-                     </div>
-                     
-                     <h3 className="event-card-title">{event.title}</h3>
-                     <p className="event-card-excerpt">{event.description}</p>
-
-                     <div className="event-card-btn">
-                        <div className="flex items-center gap-2">
-                           <MapPin size={10} />
-                           <span>{event.location}</span>
-                        </div>
-                        <ArrowUpRight size={16} />
-                     </div>
-                  </div>
-               </Link>
-            </motion.div>
+            <EventCard key={event.id} event={event} index={index} />
          ))}
       </div>
     </div>
