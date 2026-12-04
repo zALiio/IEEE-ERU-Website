@@ -12,6 +12,7 @@ const BoardPage = lazy(() => import('./pages/BoardPage'))
 const EventsPage = lazy(() => import('./pages/EventsPage'))
 const EventDetailPage = lazy(() => import('./pages/EventDetailPage'))
 const JoinUsPage = lazy(() => import('./pages/JoinUsPage'))
+const PersonalityTestPage = lazy(() => import('./pages/PersonalityTestPage'))
 const AdminRoute = lazy(() => import('./components/AdminRoute'))
 
 function App() {
@@ -37,6 +38,7 @@ function App() {
               <Route path="/events" element={<EventsPage />} />
               <Route path="/events/:id" element={<EventDetailPage />} />
               <Route path="/join" element={<JoinUsPage />} />
+              <Route path="/personality-test" element={<PersonalityTestPage />} />
               <Route path="/dashboard" element={<AdminRoute />} />
             </Routes>
           </Suspense>

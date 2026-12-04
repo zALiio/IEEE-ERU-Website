@@ -36,7 +36,6 @@ const JoinUsPage = () => {
   const [cvFile, setCvFile] = useState(null);
   const [status, setStatus] = useState('idle'); // idle, submitting, success, error
   const [errorMsg, setErrorMsg] = useState('');
-
   useEffect(() => {
       const bootstrap = async () => {
          try {
@@ -201,6 +200,12 @@ const JoinUsPage = () => {
               </p>
               <p>Ready to start your journey? Apply now and let’s create impact together 💡🚀.</p>
            </motion.div>
+           <Link
+              to="/personality-test"
+              className="mx-auto mt-8 inline-flex items-center gap-3 rounded-xl border border-primary/30 bg-primary/10 px-6 py-4 text-xs font-black uppercase tracking-widest text-primary transition hover:border-primary/60 hover:bg-primary/20"
+           >
+              Take the Personality Test <Sparkles size={16} />
+           </Link>
         </div>
 
         {/* MAIN FORM DECK */}

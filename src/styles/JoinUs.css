@@ -22,7 +22,7 @@
 }
 
 .join-title {
-  @apply text-5xl md:text-7xl font-black tracking-tighter uppercase leading-[0.9];
+  @apply text-4xl sm:text-5xl md:text-7xl font-black tracking-tighter uppercase leading-[0.9] break-words;
   color: var(--color-foreground);
 }
 
@@ -40,7 +40,7 @@
 
 /* FORM CARD */
 .form-card {
-  @apply glass rounded-[3rem] p-8 md:p-16 border relative overflow-hidden;
+  @apply glass rounded-[2rem] sm:rounded-[3rem] p-5 sm:p-8 md:p-16 border relative overflow-hidden;
   border-color: rgba(255, 255, 255, 0.05);
 }
 [data-theme="light"] .form-card {
