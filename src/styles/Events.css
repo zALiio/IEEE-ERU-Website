@@ -159,24 +159,60 @@
 
 /* CONTENT BLOCKS */
 .detail-content-wrap {
-  @apply max-w-5xl mx-auto;
+  @apply w-full max-w-5xl mx-auto;
 }
 
 .detail-summary-text {
-  @apply text-xl md:text-2xl text-white/50 font-light leading-relaxed mb-32 border-l-2 border-primary pl-10 py-4;
-}
-
-.mission-intel-grid {
-  @apply grid grid-cols-1 md:grid-cols-2 gap-12 mb-40;
+  @apply text-lg md:text-xl text-white/60 font-light leading-relaxed mb-12 md:mb-16 border-l-2 border-primary pl-6 sm:pl-8 py-3;
 }
 
 .intel-block {
-  @apply p-12 rounded-[2.5rem] bg-white/[0.01] border border-white/5 relative overflow-hidden;
+  @apply p-6 sm:p-8 lg:p-10 rounded-[1.75rem] bg-white/[0.02] border border-white/10 relative overflow-hidden;
 }
 
 .intel-block::before {
   content: "";
   @apply absolute top-0 left-0 w-1 h-full bg-primary/20;
+}
+
+.event-registration-panel {
+  @apply mb-8 flex flex-col gap-5 rounded-2xl border border-primary/20 bg-primary/[0.06] p-5 sm:mb-10 sm:flex-row sm:items-center sm:justify-between sm:p-6;
+}
+
+.event-registration-link {
+  @apply inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-xs font-black uppercase tracking-widest text-white transition hover:bg-primary/80;
+}
+
+.event-report-content {
+  @apply space-y-5 text-sm leading-7 text-white/65 sm:text-base sm:leading-8;
+}
+
+.event-report-facts {
+  @apply grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4;
+}
+
+.event-report-facts > div {
+  @apply min-w-0 rounded-xl border border-white/10 bg-white/[0.025] p-4;
+}
+
+.event-report-facts dt {
+  @apply mb-2 text-[9px] font-black uppercase tracking-widest text-primary/80;
+}
+
+.event-report-facts dd {
+  @apply break-words text-sm leading-relaxed text-white/75;
+}
+
+.event-report-content h5 {
+  @apply mt-8 border-l-2 border-primary/50 pl-4 text-sm font-black uppercase tracking-wide text-white first:mt-0 sm:text-base;
+}
+
+.event-report-content ul {
+  @apply list-disc space-y-2 pl-6 marker:text-primary;
+}
+
+.event-report-content li {
+  @apply pl-1;
 }
 
 /* --- TACTICAL 3D MISSION DECK (OPTIMIZED SPACE) --- */
@@ -283,8 +319,7 @@
   .detail-visual-stage { @apply aspect-video rounded-[2rem] mb-16; }
   .detail-summary-text { @apply text-lg pl-6 mb-20; }
   
-  .mission-intel-grid { @apply gap-8 mb-24; }
-  .intel-block { @apply p-8 rounded-[2rem]; }
+  .intel-block { @apply p-6 rounded-[1.5rem]; }
 
   /* DECK MOBILE CALIBRATION */
   .deck-stage { @apply h-[350px]; }

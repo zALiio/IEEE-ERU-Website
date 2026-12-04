@@ -1,14 +1,67 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { 
-  Calendar, MapPin, ArrowLeft, Loader2, 
-  ShieldCheck, Database, Zap, FileText, 
-  ChevronLeft, ChevronRight, Maximize2
+  ArrowLeft, Loader2,
+  ShieldCheck, Zap, FileText, ExternalLink,
+  ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import Meta from '../components/Meta';
 import '../styles/Events.css';
+
+const getReportBlocks = (report = '') => {
+  const blocks = [];
+  let bullets = [];
+  let facts = [];
+
+  const flushBullets = () => {
+    if (bullets.length) {
+      blocks.push({ type: 'list', items: bullets });
+      bullets = [];
+    }
+  };
+
+  const flushFacts = () => {
+    if (facts.length) {
+      blocks.push({ type: 'facts', items: facts });
+      facts = [];
+    }
+  };
+
+  report.split(/\r?\n/).forEach((rawLine) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushBullets();
+      return;
+    }
+
+    const bullet = line.match(/^[-*•]\s+(.+)$/);
+    if (bullet) {
+      flushFacts();
+      bullets.push(bullet[1]);
+      return;
+    }
+
+    flushBullets();
+    const fact = line.match(/^([^:]{2,40}):\s+(.+)$/);
+    if (fact) {
+      facts.push({ label: fact[1], value: fact[2] });
+      return;
+    }
+
+    flushFacts();
+    if (/^[^:]{1,80}:$/.test(line)) {
+      blocks.push({ type: 'heading', text: line.slice(0, -1) });
+    } else {
+      blocks.push({ type: 'paragraph', text: line });
+    }
+  });
+
+  flushBullets();
+  flushFacts();
+  return blocks;
+};
 
 const EventDetailPage = () => {
   const { id } = useParams();
@@ -58,6 +111,7 @@ const EventDetailPage = () => {
     ? event.gallery.filter((image) => typeof image === 'string' && image.trim())
     : [];
   const hasRegistrationLink = Boolean(event.external_link?.trim());
+  const reportBlocks = getReportBlocks(event.full_description || '');
 
   const nextSlide = () => setActiveImageIndex((prev) => (prev + 1) % gallery.length);
   const prevSlide = () => setActiveImageIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
@@ -120,14 +174,28 @@ const EventDetailPage = () => {
 
       {/* 03. MISSION INTEL REPORT */}
       <div className="detail-content-wrap">
-         {event.category === 'UPCOMING_ANNOUNCEMENT' && !hasRegistrationLink && (
-            <div className="mb-10 rounded-2xl border border-primary/20 bg-primary/[0.05] p-6">
-               <p className="text-xs font-black uppercase tracking-widest text-primary">
-                  Registration Link Pending
-               </p>
-               <p className="mt-2 text-sm text-white/50">
-                  Registration link to be added once finalized.
-               </p>
+         {event.category === 'UPCOMING_ANNOUNCEMENT' && (
+            <div className="event-registration-panel">
+               <div>
+                  <p className="text-xs font-black uppercase tracking-widest text-primary">
+                     {hasRegistrationLink ? 'Registration is open' : 'Registration link pending'}
+                  </p>
+                  <p className="mt-2 text-sm text-white/60">
+                     {hasRegistrationLink
+                       ? 'Use the link to register for this event.'
+                       : 'Registration link to be added once finalized.'}
+                  </p>
+               </div>
+               {hasRegistrationLink && (
+                  <a
+                    href={event.external_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="event-registration-link"
+                  >
+                    Register now <ExternalLink size={16} />
+                  </a>
+               )}
             </div>
          )}
          <motion.div 
@@ -138,40 +206,59 @@ const EventDetailPage = () => {
             {event.description}
          </motion.div>
 
-         <div className="mission-intel-grid">
-            <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} className="intel-block">
-               <div className="flex items-center gap-4 mb-8 text-primary">
+         <motion.article
+           initial={{ opacity: 0, y: 20 }}
+           whileInView={{ opacity: 1, y: 0 }}
+           viewport={{ once: true, amount: 0.1 }}
+           className="intel-block"
+         >
+            <div className="mb-8 flex items-center gap-4 border-b border-white/10 pb-6 text-primary sm:mb-10">
+               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10">
                   <FileText size={20} />
-                  <h4 className="text-sm font-black uppercase tracking-widest">Intelligence Report</h4>
                </div>
-               <div className="text-white/50 text-base leading-loose font-light space-y-6">
-                  {event.full_description?.split('\n').map((para, i) => (
-                    <p key={i}>{para}</p>
-                  ))}
+               <div>
+                  <p className="mb-1 text-[9px] font-black uppercase tracking-[0.3em] text-white/40">
+                     Event information
+                  </p>
+                  <h4 className="text-base font-black uppercase tracking-widest sm:text-lg">
+                     Full details
+                  </h4>
                </div>
-            </motion.div>
-
-            <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} className="intel-block">
-               <div className="flex items-center gap-4 mb-8 text-primary">
-                  <Database size={20} />
-                  <h4 className="text-sm font-black uppercase tracking-widest">Technical Schematics</h4>
+            </div>
+            {reportBlocks.length ? (
+               <div className="event-report-content">
+                  {reportBlocks.map((block, index) => {
+                    if (block.type === 'facts') {
+                      return (
+                        <dl key={index} className="event-report-facts">
+                          {block.items.map((item, itemIndex) => (
+                            <div key={itemIndex}>
+                              <dt>{item.label}</dt>
+                              <dd>{item.value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      );
+                    }
+                    if (block.type === 'heading') {
+                      return <h5 key={index}>{block.text}</h5>;
+                    }
+                    if (block.type === 'list') {
+                      return (
+                        <ul key={index}>
+                          {block.items.map((item, itemIndex) => <li key={itemIndex}>{item}</li>)}
+                        </ul>
+                      );
+                    }
+                    return <p key={index}>{block.text}</p>;
+                  })}
                </div>
-               <div className="space-y-6">
-                  <div className="p-6 bg-white/[0.02] border border-white/[0.05] rounded-2xl">
-                     <span className="text-[10px] font-black text-white/20 block mb-2">STATUS</span>
-                     <span className="text-sm text-white font-bold uppercase tracking-wider">Operational Success</span>
-                  </div>
-                  <div className="p-6 bg-white/[0.02] border border-white/[0.05] rounded-2xl">
-                     <span className="text-[10px] font-black text-white/20 block mb-2">SECURITY_LEVEL</span>
-                     <span className="text-sm text-white font-bold uppercase tracking-wider">Level 4 Certified</span>
-                  </div>
-                  <div className="p-6 bg-white/[0.02] border border-white/[0.05] rounded-2xl">
-                     <span className="text-[10px] font-black text-white/20 block mb-2">COMMITTEE</span>
-                     <span className="text-sm text-white font-bold uppercase tracking-wider">Multiple Task Forces</span>
-                  </div>
-               </div>
-            </motion.div>
-         </div>
+            ) : (
+               <p className="text-sm leading-relaxed text-white/50">
+                  More event details will be shared soon.
+               </p>
+            )}
+         </motion.article>
       </div>
 
       {gallery.length > 0 && (
